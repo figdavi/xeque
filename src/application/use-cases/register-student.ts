@@ -1,21 +1,25 @@
+import { IPasswordHasher } from '@application/ports/password-hasher';
 import { Student } from '@domain/entities/student';
 import { BusinessRuleError, ConflictError } from '@domain/errors/app.error';
 import { ILichessGateway } from '@domain/gateways/lichess.gateway';
 import { IStudentRepository } from '@domain/repositories/student.repository';
 
-interface CreateStudentDTO {
+interface RegisterStudentDTO {
     name: string;
     email: string;
     lichessUser: string;
+    password: string;
 }
 
-export class CreateStudentUseCase {
+// Cadastro público. Todo estudante novo começa com o perfil STUDENT.
+export class RegisterStudentUseCase {
     constructor(
         private studentRepository: IStudentRepository,
         private lichessGateway: ILichessGateway,
+        private passwordHasher: IPasswordHasher,
     ) {}
 
-    async execute(data: CreateStudentDTO): Promise<Student> {
+    async execute(data: RegisterStudentDTO): Promise<Student> {
         const studentAlreadyExists = await this.studentRepository.findByEmail(
             data.email,
         );
@@ -33,7 +37,13 @@ export class CreateStudentUseCase {
             );
         }
 
-        const student = new Student(data);
+        const student = new Student({
+            name: data.name,
+            email: data.email,
+            lichessUser: data.lichessUser,
+            passwordHash: await this.passwordHasher.hash(data.password),
+            role: 'STUDENT',
+        });
         await this.studentRepository.create(student);
         return student;
     }

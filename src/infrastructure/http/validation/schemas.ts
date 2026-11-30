@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { COLORS, tokenizeMoves } from '@domain/chess/line';
+import { ROLES } from '@domain/entities/student';
 
 // Mensagens padrão do Zod em português
 z.config(z.locales.ptBR());
@@ -26,8 +27,12 @@ export const repertoireParams = studentParams.extend({
 });
 export const lineParams = repertoireParams.extend({ lineId: z.uuid() });
 
+// rotas /me: o estudante vem do token, então não há :studentId na URL
+export const myRepertoireParams = z.object({ repertoireId: z.uuid() });
+export const myLineParams = myRepertoireParams.extend({ lineId: z.uuid() });
+
 // --- students ---
-export const createStudentBody = z.object({
+const studentBody = z.object({
     name,
     email: z.email(),
     lichessUser: z
@@ -39,11 +44,34 @@ export const createStudentBody = z.object({
         ),
 });
 
-export const updateStudentBody = createStudentBody
+export const updateStudentBody = studentBody
     .partial()
     .refine((body) => Object.values(body).some((v) => v !== undefined), {
         message: 'Informe ao menos um campo para atualizar.',
     });
+
+export const changeRoleBody = z.object({ role: z.enum(ROLES) });
+
+// --- auth ---
+// bcrypt só considera os primeiros 72 bytes da senha; acima disso, recusamos
+// (em bytes, não caracteres: letras acentuadas ocupam 2 bytes)
+const password = z
+    .string()
+    .min(8, 'A senha deve ter ao menos 8 caracteres.')
+    .refine((value) => Buffer.byteLength(value) <= 72, {
+        message: 'A senha deve ter no máximo 72 bytes.',
+    });
+
+export const registerBody = studentBody.extend({ password });
+
+export const loginBody = z.object({
+    email: z.email(),
+    password: z.string().min(1).max(72),
+});
+
+export const refreshTokenBody = z.object({
+    refreshToken: z.string().min(1).max(200),
+});
 
 // --- openings ---
 export const searchOpeningsQuery = z.object({
@@ -86,8 +114,11 @@ export const updateLineBody = z.object({
     notes: z.string().max(2000),
 });
 
-export type CreateStudentBody = z.infer<typeof createStudentBody>;
 export type UpdateStudentBody = z.infer<typeof updateStudentBody>;
+export type ChangeRoleBody = z.infer<typeof changeRoleBody>;
+export type RegisterBody = z.infer<typeof registerBody>;
+export type LoginBody = z.infer<typeof loginBody>;
+export type RefreshTokenBody = z.infer<typeof refreshTokenBody>;
 export type SearchOpeningsQuery = z.infer<typeof searchOpeningsQuery>;
 export type ExplorerQuery = z.infer<typeof explorerQuery>;
 export type CreateRepertoireBody = z.infer<typeof createRepertoireBody>;

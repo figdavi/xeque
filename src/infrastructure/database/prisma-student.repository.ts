@@ -5,7 +5,13 @@ import { Student as StudentRow } from './prisma/generated/client';
 
 function toDomain(row: StudentRow): Student {
     return new Student(
-        { name: row.name, email: row.email, lichessUser: row.lichessUser },
+        {
+            name: row.name,
+            email: row.email,
+            lichessUser: row.lichessUser,
+            passwordHash: row.passwordHash,
+            role: row.role,
+        },
         row.id,
     );
 }
@@ -20,6 +26,8 @@ export class PrismaStudentRepository implements IStudentRepository {
                 name: student.name,
                 email: student.email,
                 lichessUser: student.lichessUser,
+                passwordHash: student.passwordHash,
+                role: student.role,
             },
         });
     }
@@ -48,6 +56,7 @@ export class PrismaStudentRepository implements IStudentRepository {
                 name: student.name,
                 email: student.email,
                 lichessUser: student.lichessUser,
+                role: student.role,
             },
         });
         return toDomain(row);

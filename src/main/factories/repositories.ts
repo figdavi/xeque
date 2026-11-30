@@ -4,6 +4,9 @@ import { PrismaStudentRepository } from '@infrastructure/database/prisma-student
 import { PrismaOpeningRepository } from '@infrastructure/database/prisma-opening.repository';
 import { PrismaRepertoireRepository } from '@infrastructure/database/prisma-repertoire.repository';
 import { PrismaRepertoireLineRepository } from '@infrastructure/database/prisma-repertoire-line.repository';
+import { PrismaRefreshTokenRepository } from '@infrastructure/database/prisma-refresh-token.repository';
+import { BcryptPasswordHasher } from '@infrastructure/providers/bcrypt-password-hasher';
+import { JwtTokenService } from '@infrastructure/providers/jwt-token-service';
 import { LichessGateway } from '@infrastructure/providers/lichess.gateway';
 import { CachedLichessGateway } from '@infrastructure/providers/cached-lichess.gateway';
 
@@ -20,6 +23,14 @@ export const openingRepository = new PrismaOpeningRepository(prisma);
 export const repertoireRepository = new PrismaRepertoireRepository(prisma);
 export const repertoireLineRepository = new PrismaRepertoireLineRepository(
     prisma,
+);
+export const refreshTokenRepository = new PrismaRefreshTokenRepository(prisma);
+
+// Segurança: hash de senhas e emissão/validação de JWT
+export const passwordHasher = new BcryptPasswordHasher();
+export const tokenService = new JwtTokenService(
+    env.JWT_SECRET,
+    env.ACCESS_TOKEN_TTL_MINUTES,
 );
 
 // Gateway real "embrulhado" pelo cache (padrão decorator)
