@@ -1,9 +1,6 @@
+import { assertLichessUserExists } from '@application/helpers/lichess-user';
 import { Student } from '@domain/entities/student';
-import {
-    BusinessRuleError,
-    ConflictError,
-    NotFoundError,
-} from '@domain/errors/app.error';
+import { ConflictError, NotFoundError } from '@domain/errors/app.error';
 import { ILichessGateway } from '@domain/gateways/lichess.gateway';
 import { IStudentRepository } from '@domain/repositories/student.repository';
 
@@ -41,14 +38,10 @@ export class UpdateStudentUseCase {
             data.lichessUser &&
             data.lichessUser !== existingStudent.lichessUser
         ) {
-            const lichessUser = await this.lichessGateway.getUser(
+            await assertLichessUserExists(
+                this.lichessGateway,
                 data.lichessUser,
             );
-            if (!lichessUser) {
-                throw new BusinessRuleError(
-                    `Usuário "${data.lichessUser}" não existe no Lichess.`,
-                );
-            }
         }
 
         existingStudent.update({

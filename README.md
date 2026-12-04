@@ -43,7 +43,8 @@ Cada estudante tem login próprio (JWT + refresh token) e só acessa os próprio
     ├── application/              # casos de uso
     │   ├── helpers/
     │   │   ├── ownership.ts      # garante que repertório/linha pertencem ao "pai" da URL
-    │   │   └── auth-tokens.ts    # emite o par access token + refresh token
+    │   │   ├── auth-tokens.ts    # emite o par access token + refresh token
+    │   │   └── lichess-user.ts   # confere se o usuário existe no Lichess (tolera o Lichess fora do ar)
     │   ├── ports/                # interfaces IPasswordHasher e ITokenService
     │   └── use-cases/            # uma classe por ação (register-student, login, add-repertoire-line, ...)
     │
@@ -239,28 +240,30 @@ O workflow `.github/workflows/ci.yml` roda a cada push e pull request:
 
 O CI usa só valores de teste; nenhum segredo real fica no GitHub.
 
-## Deploy (Render + Neon)
+## Deploy (Render)
 
-Produção: `https://<seu-app>.onrender.com` · Swagger: `https://<seu-app>.onrender.com/api/docs`
+Produção: <https://xeque-ictr.onrender.com> · Swagger: <https://xeque-ictr.onrender.com/api/docs>
 
-**1. Banco no Neon**
+A API e o banco ficam no Render: um **Web Service** (Docker) e um **PostgreSQL** gerenciado.
 
-1. Crie um projeto em <https://neon.tech> e copie a connection string (com `?sslmode=require`).
-2. Do seu computador, prepare o banco de produção:
+**1. Banco (Render PostgreSQL)**
+
+1. No Render, crie um **PostgreSQL**.
+2. Copie a **Internal Database URL** para usar na API (tráfego dentro do Render) e a **External Database URL** para rodar scripts do seu computador.
+3. Do seu computador, importe o catálogo de aberturas (as tabelas são criadas pela própria API no primeiro deploy):
 
    ```bash
-   DATABASE_URL='<url do neon>' npx prisma migrate deploy
-   DATABASE_URL='<url do neon>' npm run openings:sync
+   DATABASE_URL='<external database url>' npm run openings:sync
    ```
 
-**2. API no Render**
+**2. API (Render Web Service)**
 
-1. Em <https://render.com>, crie um **Web Service** a partir do repositório `figdavi/xeque`. Com o `Dockerfile` na raiz, o runtime é **Docker**.
+1. Crie um **Web Service** a partir do repositório `figdavi/xeque`, com runtime **Docker** (o `Dockerfile` da raiz define build e start).
 2. Configure as variáveis de ambiente:
 
    | Variável | Valor |
    |---|---|
-   | `DATABASE_URL` | a URL do Neon |
+   | `DATABASE_URL` | a Internal Database URL do PostgreSQL |
    | `JWT_SECRET` | uma chave **nova**, diferente da de desenvolvimento |
    | `LICHESS_TOKEN` | o token do Lichess |
    | `TRUST_PROXY` | `1` |
@@ -269,9 +272,13 @@ Produção: `https://<seu-app>.onrender.com` · Swagger: `https://<seu-app>.onre
 3. Em *Health Check Path*, use `/health`.
 4. Em *Auto-Deploy*, escolha **After CI Checks Pass**: o Render só publica depois que o CI passa.
 
-A cada deploy, o `npm start` aplica as migrações pendentes. Para criar o primeiro ADMIN em produção, cadastre-se pela API e rode `DATABASE_URL='<url do neon>' npm run admin:promote -- <email>`.
+A cada deploy, o `npm start` aplica as migrações pendentes. Para criar o primeiro ADMIN em produção, cadastre-se pela API e rode `DATABASE_URL='<external database url>' npm run admin:promote -- <email>`.
 
-No plano gratuito, o Render desliga a API após 15 minutos sem uso; a primeira requisição depois disso leva cerca de 50 segundos.
+**Limites do plano gratuito**
+
+- A API desliga após 15 minutos sem uso; a primeira requisição depois disso leva cerca de 50 segundos.
+- O PostgreSQL gratuito do Render expira cerca de 30 dias após a criação (confira o prazo atual em <https://render.com/pricing>).
+- O Lichess limita por IP algumas consultas vindas de servidores de nuvem. Se ele recusar a verificação do usuário no cadastro, o cadastro segue sem ela, e o perfil mostra os ratings como `null`. O Opening Explorer não é afetado.
 
 ---
 

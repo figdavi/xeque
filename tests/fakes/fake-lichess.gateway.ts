@@ -1,4 +1,5 @@
 import { Color } from '@domain/chess/line';
+import { ExternalServiceError } from '@domain/errors/app.error';
 import {
     ILichessGateway,
     LichessUser,
@@ -8,6 +9,8 @@ import {
 
 // Usuário que o fake trata como inexistente no Lichess
 export const UNKNOWN_LICHESS_USER = 'usuario-inexistente';
+// Usuário cuja consulta simula o Lichess fora do ar (ex.: 429)
+export const LICHESS_DOWN_USER = 'lichess-fora-do-ar';
 
 // Substitui o Lichess nos testes: respostas fixas, sem rede
 export class FakeLichessGateway implements ILichessGateway {
@@ -21,6 +24,11 @@ export class FakeLichessGateway implements ILichessGateway {
 
     async getUser(username: string): Promise<LichessUser | null> {
         if (username === UNKNOWN_LICHESS_USER) return null;
+        if (username === LICHESS_DOWN_USER) {
+            throw new ExternalServiceError(
+                'Limite de requisições do Lichess atingido. Tente em instantes.',
+            );
+        }
         return {
             username,
             ratings: { blitz: 1500, rapid: 1500, classical: null },

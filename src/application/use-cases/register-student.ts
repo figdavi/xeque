@@ -1,6 +1,7 @@
+import { assertLichessUserExists } from '@application/helpers/lichess-user';
 import { IPasswordHasher } from '@application/ports/password-hasher';
 import { Student } from '@domain/entities/student';
-import { BusinessRuleError, ConflictError } from '@domain/errors/app.error';
+import { ConflictError } from '@domain/errors/app.error';
 import { ILichessGateway } from '@domain/gateways/lichess.gateway';
 import { IStudentRepository } from '@domain/repositories/student.repository';
 
@@ -30,12 +31,7 @@ export class RegisterStudentUseCase {
             );
         }
 
-        const lichessUser = await this.lichessGateway.getUser(data.lichessUser);
-        if (!lichessUser) {
-            throw new BusinessRuleError(
-                `Usuário "${data.lichessUser}" não existe no Lichess.`,
-            );
-        }
+        await assertLichessUserExists(this.lichessGateway, data.lichessUser);
 
         const student = new Student({
             name: data.name,

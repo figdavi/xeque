@@ -17,6 +17,7 @@ import { JwtTokenService } from '@infrastructure/providers/jwt-token-service';
 import { InMemoryRefreshTokenRepository } from '../fakes/in-memory-refresh-token.repository';
 import {
     FakeLichessGateway,
+    LICHESS_DOWN_USER,
     UNKNOWN_LICHESS_USER,
 } from '../fakes/fake-lichess.gateway';
 import { FakePasswordHasher } from '../fakes/fake-password-hasher';
@@ -96,6 +97,23 @@ describe('RegisterStudentUseCase', () => {
             }),
         ).rejects.toBeInstanceOf(BusinessRuleError);
         expect(students.items).toHaveLength(0);
+    });
+});
+
+describe('RegisterStudentUseCase com o Lichess fora do ar', () => {
+    it('cadastra mesmo assim: o cadastro não depende do Lichess', async () => {
+        const useCase = new RegisterStudentUseCase(
+            students,
+            new FakeLichessGateway(),
+            hasher,
+        );
+        const student = await useCase.execute({
+            ...newStudent,
+            lichessUser: LICHESS_DOWN_USER,
+        });
+
+        expect(student.lichessUser).toBe(LICHESS_DOWN_USER);
+        expect(students.items).toHaveLength(1);
     });
 });
 
