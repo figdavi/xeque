@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import rateLimit from 'express-rate-limit';
+import { env } from '@main/config/env';
 
 const MINUTE = 60 * 1000;
 
@@ -12,6 +13,12 @@ function tooManyRequests(req: Request, res: Response) {
     });
 }
 
+// Nos testes automatizados o limite fica desligado: eles fazem dezenas de
+// cadastros e logins seguidos a partir do mesmo IP
+function isTest() {
+    return env.NODE_ENV === 'test';
+}
+
 // Limite geral por IP, para toda a API
 export const apiRateLimit = rateLimit({
     windowMs: 15 * MINUTE,
@@ -19,6 +26,7 @@ export const apiRateLimit = rateLimit({
     standardHeaders: 'draft-8', // envia o header RateLimit com o que resta
     legacyHeaders: false,
     handler: tooManyRequests,
+    skip: isTest,
 });
 
 // Limite rígido nas rotas de autenticação: impede testar milhares de
@@ -29,4 +37,5 @@ export const authRateLimit = rateLimit({
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     handler: tooManyRequests,
+    skip: isTest,
 });

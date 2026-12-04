@@ -21,5 +21,8 @@
                 "argsIgnorePattern": "^_"
             }
         ]
-    }
+    },
+    "ignorePatterns": [
+        "src/infrastructure/database/prisma/generated/"
+    ]
 }

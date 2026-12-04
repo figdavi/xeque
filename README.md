@@ -15,7 +15,14 @@ Cada estudante tem login próprio (JWT + refresh token) e só acessa os próprio
 
 ```
 .
-├── docker-compose.yml            # PostgreSQL 17 para desenvolvimento
+├── Dockerfile                    # imagem de produção (multi-stage)
+├── docker-compose.yml            # API + PostgreSQL 17 (docker compose up)
+├── .github/workflows/ci.yml      # CI: lint, typecheck, testes e build da imagem
+├── vitest.config.ts              # projetos de teste "unit" e "e2e"
+├── tests/
+│   ├── fakes/                    # FakeLichessGateway, refresh tokens in-memory, hasher falso
+│   ├── unit/                     # casos de uso com repositórios in-memory
+│   └── e2e/                      # rotas HTTP com Supertest + Postgres real
 ├── prisma.config.ts              # configuração do Prisma 7 (lê DATABASE_URL)
 ├── prisma/
 │   ├── schema.prisma             # modelos: Student, Opening, Repertoire, RepertoireLine, RefreshToken
@@ -78,7 +85,8 @@ Cada estudante tem login próprio (JWT + refresh token) e só acessa os próprio
         ├── scripts/
         │   ├── sync-openings.ts  # importa o catálogo do Lichess
         │   └── promote-admin.ts  # cria o primeiro ADMIN
-        └── server.ts             # ponto de entrada (Helmet, CORS, rate limit, rotas)
+        ├── app.ts                # monta o Express (Helmet, CORS, rate limit, rotas, /health)
+        └── server.ts             # ponto de entrada: só chama app.listen()
 ```
 
 ---
@@ -116,6 +124,8 @@ Preencha o `.env`:
 | `REFRESH_TOKEN_TTL_DAYS` | Opcional; validade do refresh token, padrão `7` |
 | `CORS_ORIGINS` | Opcional; origens permitidas no navegador, separadas por vírgula. Padrão `http://localhost:3000` |
 | `PORT` | Opcional; padrão `8000` |
+| `TRUST_PROXY` | Opcional; quantos proxies ficam na frente da API. Use `1` no Render. Padrão `0` |
+| `NODE_ENV` | Opcional; `development`, `test` ou `production`. Em `test` o rate limit fica desligado |
 
 As variáveis são validadas com Zod na subida do servidor: se faltar alguma ou o `JWT_SECRET` for curto demais, a API nem sobe e mostra o problema.
 
@@ -124,7 +134,7 @@ O token é **da aplicação**: os estudantes não precisam fornecer token. Nunca
 ### 3. Subir o banco e criar as tabelas
 
 ```bash
-npm run db:up        # docker compose up -d
+npm run db:up        # docker compose up -d postgres
 npm run db:migrate   # prisma migrate dev
 ```
 
@@ -171,13 +181,97 @@ As senhas valem só para desenvolvimento local.
 | Script | O que faz |
 |---|---|
 | `npm run dev` | Servidor com recarga automática (tsx watch) |
-| `npm run build` | Compila com `tsc` |
+| `npm run build` | Compila para `dist/` (`tsc` + `tsc-alias`, que resolve os aliases `@domain/...`) |
+| `npm start` | Aplica as migrações pendentes e roda o `dist/` (produção) |
 | `npm run lint` | ESLint + Prettier |
+| `npm run typecheck` | Confere os tipos sem gerar arquivos |
+| `npm test` | Todos os testes (unitários + E2E) |
+| `npm run test:unit` | Só os unitários (não precisa de banco) |
+| `npm run test:e2e` | Só os E2E (precisa do Postgres rodando) |
 | `npm run db:up` | Sobe o PostgreSQL no Docker |
 | `npm run db:migrate` | Aplica as migrações do Prisma |
 | `npm run prisma:generate` | Gera o Prisma Client |
 | `npm run openings:sync` | Importa ou atualiza o catálogo de aberturas |
 | `npm run admin:promote -- <email>` | Promove um estudante cadastrado a ADMIN |
+
+### Rodando tudo com Docker
+
+```bash
+docker compose up --build
+```
+
+Sobe o PostgreSQL e a API (imagem do `Dockerfile`). A API só inicia depois que o banco está saudável e aplica as migrações sozinha. Ela lê `JWT_SECRET` e `LICHESS_TOKEN` do `.env`; o `DATABASE_URL` é montado pelo compose, apontando para o serviço `postgres`.
+
+Na primeira vez, importe o catálogo de aberturas dentro do container:
+
+```bash
+docker compose exec api node dist/src/main/scripts/sync-openings.js
+```
+
+O `Dockerfile` tem quatro estágios: `deps` (todas as dependências e o Prisma Client), `build` (compila o TypeScript), `prod-deps` (só dependências de produção) e `runtime` (a imagem final, que roda como o usuário `node`, sem TypeScript nem ferramentas de teste, e com `HEALTHCHECK` em `/health`).
+
+`GET /health` responde `{"status":"ok","database":"ok"}` quando a API consegue falar com o banco, e 503 quando não.
+
+---
+
+## Testes
+
+Os testes usam **Vitest**, divididos em dois projetos:
+
+- **unit** (`tests/unit/`): casos de uso isolados, com os repositórios in-memory e um Lichess falso. Cobrem cadastro, login, rotação de refresh token, troca de perfil e a regra "uma resposta por posição" (inclusive por transposição).
+- **e2e** (`tests/e2e/`): requisições HTTP de verdade com **Supertest** em cima do `app`, contra um Postgres real. Cobrem register, login, refresh, logout, criar repertório, adicionar e listar linhas, 401, 403 e 404 entre estudantes.
+
+Os E2E usam um banco separado, `xeque_test`, que é **apagado a cada teste**. O Prisma cria esse banco e aplica as migrações antes da suíte. O Lichess é substituído por um fake, então os testes não usam a rede.
+
+```bash
+npm run db:up   # o Postgres precisa estar rodando para os E2E
+npm test
+```
+
+Para usar outro banco nos E2E, defina `TEST_DATABASE_URL`.
+
+## CI
+
+O workflow `.github/workflows/ci.yml` roda a cada push e pull request:
+
+1. **test**: sobe um Postgres como serviço e roda `npm ci`, `npm run lint`, `npm run typecheck` e `npm test`.
+2. **docker**: roda `docker build` para garantir que a imagem de produção continua montando.
+
+O CI usa só valores de teste; nenhum segredo real fica no GitHub.
+
+## Deploy (Render + Neon)
+
+Produção: `https://<seu-app>.onrender.com` · Swagger: `https://<seu-app>.onrender.com/api/docs`
+
+**1. Banco no Neon**
+
+1. Crie um projeto em <https://neon.tech> e copie a connection string (com `?sslmode=require`).
+2. Do seu computador, prepare o banco de produção:
+
+   ```bash
+   DATABASE_URL='<url do neon>' npx prisma migrate deploy
+   DATABASE_URL='<url do neon>' npm run openings:sync
+   ```
+
+**2. API no Render**
+
+1. Em <https://render.com>, crie um **Web Service** a partir do repositório `figdavi/xeque`. Com o `Dockerfile` na raiz, o runtime é **Docker**.
+2. Configure as variáveis de ambiente:
+
+   | Variável | Valor |
+   |---|---|
+   | `DATABASE_URL` | a URL do Neon |
+   | `JWT_SECRET` | uma chave **nova**, diferente da de desenvolvimento |
+   | `LICHESS_TOKEN` | o token do Lichess |
+   | `TRUST_PROXY` | `1` |
+   | `CORS_ORIGINS` | as origens do front-end, se houver |
+
+3. Em *Health Check Path*, use `/health`.
+4. Em *Auto-Deploy*, escolha **After CI Checks Pass**: o Render só publica depois que o CI passa.
+
+A cada deploy, o `npm start` aplica as migrações pendentes. Para criar o primeiro ADMIN em produção, cadastre-se pela API e rode `DATABASE_URL='<url do neon>' npm run admin:promote -- <email>`.
+
+No plano gratuito, o Render desliga a API após 15 minutos sem uso; a primeira requisição depois disso leva cerca de 50 segundos.
 
 ---
 

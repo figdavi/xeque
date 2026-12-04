@@ -10,6 +10,10 @@ try {
 }
 
 const envSchema = z.object({
+    // 'test' desliga o rate limit (os testes E2E fazem muitos logins seguidos)
+    NODE_ENV: z
+        .enum(['development', 'test', 'production'])
+        .default('development'),
     DATABASE_URL: z.string().min(1, 'DATABASE_URL é obrigatória.'),
     LICHESS_TOKEN: z
         .string()
@@ -28,6 +32,10 @@ const envSchema = z.object({
         .string()
         .default('http://localhost:3000')
         .transform((value) => value.split(',').map((origin) => origin.trim())),
+
+    // Quantos proxies ficam na frente da API. Em produção (Render) é 1: sem
+    // isso, o rate limit veria todo mundo com o IP do proxy.
+    TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 });
 
 const parsed = envSchema.safeParse(process.env);
