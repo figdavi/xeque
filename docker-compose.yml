@@ -18,5 +18,24 @@ services:
       timeout: 3s
       retries: 10
 
+  # API construída a partir do Dockerfile. Sobe só depois que o banco está
+  # saudável e aplica as migrações pendentes ao iniciar (npm start).
+  api:
+    build: .
+    container_name: xeque-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '8000:8000'
+    environment:
+      # dentro da rede do compose o banco se chama "postgres", não "localhost"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-xeque}:${POSTGRES_PASSWORD:-xeque}@postgres:5432/${POSTGRES_DB:-xeque}
+      # segredos lidos do .env (mesmos nomes do .env.example)
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
+      LICHESS_TOKEN: ${LICHESS_TOKEN:?defina LICHESS_TOKEN no .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+
 volumes:
   xeque-pgdata:

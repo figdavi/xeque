@@ -1,0 +1,6 @@
+// Build de produção: compila só o src/ (os testes ficam fora do dist).
+// O tsc-alias troca os imports "@domain/..." por caminhos relativos.
+{
+  "extends": "./tsconfig.json",
+  "include": ["src/**/*"]
+}

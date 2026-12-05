@@ -2,6 +2,9 @@ generator client {
   provider     = "prisma-client"
   output       = "../src/infrastructure/database/prisma/generated"
   moduleFormat = "cjs"
+  // fixo em .js: sem isso o Prisma deduz a extensão pelo tsconfig, e no
+  // Docker (onde o generate roda antes de copiar o tsconfig) sairia .ts
+  importFileExtension = "js"
 }
 
 datasource db {
@@ -13,16 +16,39 @@ enum Color {
   black
 }
 
+// Perfis de acesso (RBAC)
+enum Role {
+  STUDENT
+  ADMIN
+}
+
 model Student {
-  id          String       @id @db.Uuid
-  name        String
-  email       String       @unique
-  lichessUser String       @map("lichess_user")
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
-  repertoires Repertoire[]
+  id            String         @id @db.Uuid
+  name          String
+  email         String         @unique
+  lichessUser   String         @map("lichess_user")
+  passwordHash  String         @map("password_hash") // bcrypt; nunca sai no JSON
+  role          Role           @default(STUDENT)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  repertoires   Repertoire[]
+  refreshTokens RefreshToken[]
 
   @@map("students")
+}
+
+// Refresh tokens emitidos no login. Só o hash SHA-256 é guardado: quem
+// tiver acesso ao banco não consegue usar os tokens.
+model RefreshToken {
+  id        String   @id @db.Uuid
+  studentId String   @map("student_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@map("refresh_tokens")
 }
 
 // Catálogo oficial do Lichess, preenchido por `npm run openings:sync`

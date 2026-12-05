@@ -11,6 +11,12 @@ export class AppError extends Error {
 // Dado de entrada inválido (ex.: lance ilegal)
 export class ValidationError extends AppError {}
 
+// Não autenticado: token ausente, inválido ou expirado, ou login incorreto
+export class UnauthorizedError extends AppError {}
+
+// Autenticado, mas sem permissão (ex.: STUDENT em rota de ADMIN)
+export class ForbiddenError extends AppError {}
+
 // Recurso não existe
 export class NotFoundError extends AppError {}
 

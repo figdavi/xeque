@@ -7,6 +7,7 @@ import {
     AddLineBody,
     UpdateLineBody,
 } from '@infrastructure/http/validation/schemas';
+import { getStudentId } from '@infrastructure/http/controllers/student-id';
 import { Request, Response } from 'express';
 
 export class RepertoireLineController {
@@ -18,7 +19,7 @@ export class RepertoireLineController {
     ) {}
 
     async add(req: Request, res: Response): Promise<Response> {
-        const studentId = String(req.params.studentId);
+        const studentId = getStudentId(req, res);
         const repertoireId = String(req.params.repertoireId);
         const { moves, notes } = req.body as AddLineBody;
 
@@ -36,7 +37,7 @@ export class RepertoireLineController {
     }
 
     async update(req: Request, res: Response): Promise<Response> {
-        const studentId = String(req.params.studentId);
+        const studentId = getStudentId(req, res);
         const repertoireId = String(req.params.repertoireId);
         const lineId = String(req.params.lineId);
         const { notes } = req.body as UpdateLineBody;
@@ -55,7 +56,7 @@ export class RepertoireLineController {
     }
 
     async delete(req: Request, res: Response): Promise<Response> {
-        const studentId = String(req.params.studentId);
+        const studentId = getStudentId(req, res);
         const repertoireId = String(req.params.repertoireId);
         const lineId = String(req.params.lineId);
 
@@ -69,7 +70,7 @@ export class RepertoireLineController {
     }
 
     async stats(req: Request, res: Response): Promise<Response> {
-        const studentId = String(req.params.studentId);
+        const studentId = getStudentId(req, res);
         const repertoireId = String(req.params.repertoireId);
         const lineId = String(req.params.lineId);
 

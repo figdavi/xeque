@@ -5,7 +5,9 @@ import {
     BusinessRuleError,
     ConflictError,
     ExternalServiceError,
+    ForbiddenError,
     NotFoundError,
+    UnauthorizedError,
     ValidationError,
 } from '@domain/errors/app.error';
 import { Prisma } from '@infrastructure/database/prisma/generated/client';
@@ -14,6 +16,8 @@ import { Prisma } from '@infrastructure/database/prisma/generated/client';
 // domínio "encontra" o HTTP.
 function statusFor(error: AppError): number {
     if (error instanceof ValidationError) return 400;
+    if (error instanceof UnauthorizedError) return 401;
+    if (error instanceof ForbiddenError) return 403;
     if (error instanceof NotFoundError) return 404;
     if (error instanceof ConflictError) return 409;
     if (error instanceof BusinessRuleError) return 422;

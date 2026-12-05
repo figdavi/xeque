@@ -1,47 +1,27 @@
 import { Request, Response } from 'express';
 import { ListStudentsUseCase } from '@application/use-cases/list-students';
-import { CreateStudentUseCase } from '@application/use-cases/create-student';
 import { GetStudentUseCase } from '@application/use-cases/get-student';
 import { UpdateStudentUseCase } from '@application/use-cases/update-student';
 import { DeleteStudentUseCase } from '@application/use-cases/delete-student';
-import { Student } from '@domain/entities/student';
+import { ChangeStudentRoleUseCase } from '@application/use-cases/change-student-role';
+import { toStudentResponse } from '@infrastructure/http/dtos/student.dto';
+import { getAuth } from '@infrastructure/http/middlewares/authenticate';
+import { ChangeRoleBody } from '@infrastructure/http/validation/schemas';
 
-function toResponse(student: Student) {
-    return {
-        id: student.id,
-        name: student.name,
-        email: student.email,
-        lichessUser: student.lichessUser,
-    };
-}
-
+// O cadastro agora é POST /auth/register (ver AuthController)
 export class StudentController {
     constructor(
         private listStudentsUseCase: ListStudentsUseCase,
-        private createStudentUseCase: CreateStudentUseCase,
         private getStudentUseCase: GetStudentUseCase,
         private updateStudentUseCase: UpdateStudentUseCase,
         private deleteStudentUseCase: DeleteStudentUseCase,
+        private changeStudentRoleUseCase: ChangeStudentRoleUseCase,
     ) {}
-
-    async create(req: Request, res: Response): Promise<Response> {
-        const { name, email, lichessUser } = req.body;
-        const student = await this.createStudentUseCase.execute({
-            name,
-            email,
-            lichessUser,
-        });
-
-        return res.status(201).json({
-            message: 'Estudante criado com sucesso!',
-            data: toResponse(student),
-        });
-    }
 
     async list(req: Request, res: Response): Promise<Response> {
         const students = await this.listStudentsUseCase.execute();
 
-        return res.status(200).json({ data: students.map(toResponse) });
+        return res.status(200).json({ data: students.map(toStudentResponse) });
     }
 
     async getById(req: Request, res: Response): Promise<Response> {
@@ -50,7 +30,18 @@ export class StudentController {
 
         return res
             .status(200)
-            .json({ data: { ...toResponse(student), ratings } });
+            .json({ data: { ...toStudentResponse(student), ratings } });
+    }
+
+    // GET /me: o próprio estudante, identificado pelo token
+    async me(req: Request, res: Response): Promise<Response> {
+        const { studentId } = getAuth(res);
+        const { student, ratings } =
+            await this.getStudentUseCase.execute(studentId);
+
+        return res
+            .status(200)
+            .json({ data: { ...toStudentResponse(student), ratings } });
     }
 
     async update(req: Request, res: Response): Promise<Response> {
@@ -66,7 +57,23 @@ export class StudentController {
 
         return res.status(200).json({
             message: 'Estudante atualizado com sucesso!',
-            data: toResponse(updatedStudent),
+            data: toStudentResponse(updatedStudent),
+        });
+    }
+
+    async changeRole(req: Request, res: Response): Promise<Response> {
+        const { studentId: actorId } = getAuth(res);
+        const { role } = req.body as ChangeRoleBody;
+
+        const student = await this.changeStudentRoleUseCase.execute({
+            actorId,
+            studentId: String(req.params.id),
+            role,
+        });
+
+        return res.status(200).json({
+            message: 'Perfil atualizado com sucesso!',
+            data: toStudentResponse(student),
         });
     }
 

@@ -10,6 +10,7 @@ import {
     CreateRepertoireBody,
     UpdateRepertoireBody,
 } from '@infrastructure/http/validation/schemas';
+import { getStudentId } from '@infrastructure/http/controllers/student-id';
 import { Request, Response } from 'express';
 
 function toResponse(repertoire: Repertoire) {
@@ -42,7 +43,7 @@ export class RepertoireController {
     ) {}
 
     async create(req: Request, res: Response): Promise<Response> {
-        const studentId = String(req.params.studentId);
+        const studentId = getStudentId(req, res);
         const { name, color } = req.body as CreateRepertoireBody;
 
         const repertoire = await this.createRepertoireUseCase.execute({
@@ -58,7 +59,7 @@ export class RepertoireController {
     }
 
     async list(req: Request, res: Response): Promise<Response> {
-        const studentId = String(req.params.studentId);
+        const studentId = getStudentId(req, res);
 
         const repertoires =
             await this.listRepertoiresUseCase.execute(studentId);
@@ -67,7 +68,7 @@ export class RepertoireController {
     }
 
     async getById(req: Request, res: Response): Promise<Response> {
-        const studentId = String(req.params.studentId);
+        const studentId = getStudentId(req, res);
         const repertoireId = String(req.params.repertoireId);
 
         const { repertoire, lines } = await this.getRepertoireUseCase.execute({
@@ -84,7 +85,7 @@ export class RepertoireController {
     }
 
     async update(req: Request, res: Response): Promise<Response> {
-        const studentId = String(req.params.studentId);
+        const studentId = getStudentId(req, res);
         const repertoireId = String(req.params.repertoireId);
         const { name } = req.body as UpdateRepertoireBody;
 
@@ -101,7 +102,7 @@ export class RepertoireController {
     }
 
     async delete(req: Request, res: Response): Promise<Response> {
-        const studentId = String(req.params.studentId);
+        const studentId = getStudentId(req, res);
         const repertoireId = String(req.params.repertoireId);
 
         await this.deleteRepertoireUseCase.execute({ studentId, repertoireId });

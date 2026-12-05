@@ -52,7 +52,7 @@ export class LichessGateway implements ILichessGateway {
         url.searchParams.set('topGames', '0');
         url.searchParams.set('recentGames', '0');
 
-        const response = await this.request(url, { auth: true });
+        const response = await this.request(url);
         const data = (await response.json()) as ExplorerResponse;
 
         return {
@@ -73,7 +73,10 @@ export class LichessGateway implements ILichessGateway {
             LICHESS_URL,
         );
 
-        const response = await this.request(url, { auth: false });
+        // A rota é pública, mas sem token o Lichess limita por IP. Em nuvem
+        // (Render) o IP é compartilhado com outros serviços e o limite estoura
+        // logo; com o token, o limite passa a ser o da nossa aplicação.
+        const response = await this.request(url);
         if (response.status === 404) return null;
 
         const data = (await response.json()) as UserResponse;
@@ -111,10 +114,7 @@ export class LichessGateway implements ILichessGateway {
         let partial = false;
 
         try {
-            const response = await this.request(url, {
-                auth: true,
-                signal: controller.signal,
-            });
+            const response = await this.request(url, controller.signal);
             const decoder = new TextDecoder();
             let buffer = '';
 
@@ -155,17 +155,12 @@ export class LichessGateway implements ILichessGateway {
         };
     }
 
-    private async request(
-        url: URL,
-        options: { auth: boolean; signal?: AbortSignal },
-    ): Promise<Response> {
+    private async request(url: URL, signal?: AbortSignal): Promise<Response> {
         let response: Response;
         try {
             response = await fetch(url, {
-                headers: options.auth
-                    ? { Authorization: `Bearer ${this.token}` }
-                    : {},
-                signal: options.signal ?? AbortSignal.timeout(5_000),
+                headers: { Authorization: `Bearer ${this.token}` },
+                signal: signal ?? AbortSignal.timeout(5_000),
             });
         } catch {
             throw new ExternalServiceError(
